@@ -191,7 +191,7 @@ def main():
         info = steam_items.get(appid, {})
         title = clean_title(r, info.get("name"))
         version, date = parse_release(rel, r)
-        default_url = rel["html_url"] if rel else r["html_url"]
+        default_url = f"{r['html_url']}/releases/latest" if rel else r["html_url"]
         url = (
             (overrides.get(str(appid)) if appid else None)
             or overrides.get(r["name"])
