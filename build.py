@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).parent
 OUT = ROOT / "dist"
 OVERRIDES_PATH = ROOT / "overrides.json"
 STEAM_CDN = "https://shared.fastly.steamstatic.com/store_item_assets/"
-TAG_RE = re.compile(r"^v?(.+?)-(\d{2})(\d{2})(\d{2})$")
+TAG_RE = re.compile(r"^(v|b)?(.+?)-(\d{2})(\d{2})(\d{2})$")
 APPID_RE = re.compile(r"(?m)^\s*steam_appid\s*=\s*(\d+)\s*$")
 
 
@@ -111,8 +111,9 @@ def parse_release(rel, repo):
     tag = (rel.get("tag_name") or "").strip()
     pub_date = (rel.get("published_at") or "")[:10]
     if m := TAG_RE.match(tag):
-        ver = f"v{m.group(1)}"
-        date = f"20{m.group(2)}-{m.group(3)}-{m.group(4)}"
+        prefix = m.group(1) or "v"
+        ver = f"{prefix}{m.group(2)}"
+        date = f"20{m.group(3)}-{m.group(4)}-{m.group(5)}"
         return ver, date
     return tag, pub_date
 
