@@ -1,0 +1,3 @@
+{
+  "_comment": "Optional per-game URL overrides. Map Steam AppID (or repo name) to a custom URL; omit to use the latest GitHub release."
+}
