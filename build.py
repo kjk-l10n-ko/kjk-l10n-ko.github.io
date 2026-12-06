@@ -123,12 +123,18 @@ def render_card(entry):
     href = e(entry["url"])
     meta_parts = [p for p in (entry["version"], entry["date"]) if p]
     meta = e(" · ".join(meta_parts))
+    search_blob = e(
+        " ".join(
+            str(x) for x in (entry["title"], entry["repo"], entry["desc"], entry["appid"] or "")
+            if x
+        ).lower()
+    )
     if entry["cover"]:
         media = f'<img src="{e(entry["cover"])}" alt="{title}" loading="lazy">'
     else:
         media = f'<div class="fallback">{title}</div>'
     return (
-        f'<a class="card" href="{href}" title="{title} ({meta})">'
+        f'<a class="card" href="{href}" title="{title} ({meta})" data-search="{search_blob}">'
         f"{media}"
         f'<div class="badge">'
         f'<div class="title">{title}</div>'
@@ -192,6 +198,8 @@ def main():
         )
         entries.append({
             "title": title,
+            "repo": r["name"],
+            "desc": r.get("description") or "",
             "version": version,
             "date": date,
             "cover": info.get("cover"),
@@ -208,6 +216,14 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
+
+    icon_src = ROOT / "icon.png"
+    has_icon = icon_src.exists()
+    if has_icon:
+        shutil.copy2(icon_src, OUT / "icon.png")
+
+    favicon_tag = '<link rel="icon" href="icon.png" type="image/png">' if has_icon else ""
+    logo_tag = '<img class="logo" src="icon.png" alt="KJK-KPT" width="42" height="42">' if has_icon else ""
 
     cards_html = "\n".join(render_card(en) for en in entries)
     others_html = ""
@@ -226,24 +242,33 @@ def main():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>KJK-KPT 한글패치</title>
+{favicon_tag}
 <style>
 :root{{--bg:#171d25;--surface:#1f2733;--text:#e5ecf4;--muted:#94a3b8;--accent:#66c0f4}}
 *{{box-sizing:border-box}}
 body{{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}}
 .wrap{{max-width:1120px;margin:0 auto;padding:2rem 1.25rem 3rem}}
-header{{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem 1rem;margin-bottom:1.75rem;padding-bottom:1rem;border-bottom:1px solid rgba(255,255,255,.08)}}
+header{{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.75rem;padding-bottom:1rem;border-bottom:1px solid rgba(255,255,255,.08)}}
+.brand{{display:flex;align-items:center;gap:.75rem}}
+.logo{{width:42px;height:42px;border-radius:50%;flex:none;display:block}}
 header h1{{margin:0;font-size:1.35rem;letter-spacing:.02em}}
-header p{{margin:0;color:var(--muted);font-size:.9rem}}
-header a{{color:var(--accent);text-decoration:none;font-size:.9rem}}
+header p{{margin:.15rem 0 0;color:var(--muted);font-size:.88rem}}
+.controls{{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap}}
+#q{{width:220px;max-width:100%;padding:.45rem .75rem;border-radius:6px;border:1px solid rgba(255,255,255,.14);background:var(--surface);color:var(--text);font-size:.88rem;outline:none;transition:border-color .15s ease}}
+#q::placeholder{{color:var(--muted)}}
+#q:focus{{border-color:var(--accent)}}
+header a{{color:var(--accent);text-decoration:none;font-size:.88rem;white-space:nowrap}}
 header a:hover{{text-decoration:underline}}
 .grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:18px}}
 .card{{position:relative;display:block;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:var(--surface);color:var(--text);text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:transform .16s ease,box-shadow .16s ease}}
+.card[hidden]{{display:none}}
 .card:hover{{transform:translateY(-4px);box-shadow:0 12px 26px rgba(0,0,0,.65),0 0 0 1px rgba(102,192,244,.45)}}
 .card img{{width:100%;height:100%;object-fit:cover;display:block}}
 .fallback{{width:100%;height:100%;display:grid;place-items:center;padding:1rem;text-align:center;font-weight:700;color:var(--muted)}}
 .badge{{position:absolute;left:8px;right:8px;bottom:8px;padding:6px 8px;border-radius:6px;background:rgba(16,21,28,.88);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);text-align:center;line-height:1.3}}
 .badge .title{{font-size:.82rem;font-weight:600;color:#f8fafc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
 .badge .meta{{margin-top:2px;font-size:.73rem;color:#cbd5e1;font-variant-numeric:tabular-nums}}
+#empty{{text-align:center;color:var(--muted);padding:3rem 1rem;font-size:.95rem}}
 .others{{margin-top:3rem;padding-top:1.25rem;border-top:1px solid rgba(255,255,255,.08)}}
 .others h2{{margin:0 0 .75rem;font-size:.95rem;color:var(--muted);font-weight:600}}
 .others ul{{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.45rem}}
@@ -255,14 +280,47 @@ header a:hover{{text-decoration:underline}}
 </head><body>
 <div class="wrap">
 <header>
-  <div><h1>KJK-KPT</h1><p>게임을 즐기기 위한 장벽을 허무는 중...</p></div>
-  <a href="https://github.com/{ORG}">github.com/{ORG}</a>
+  <div class="brand">{logo_tag}<div><h1>KJK-KPT</h1><p>게임을 즐기기 위한 장벽을 허무는 중...</p></div></div>
+  <div class="controls">
+    <input id="q" type="search" placeholder="게임명 · AppID 검색..." aria-label="패치 검색" autocomplete="off">
+    <a href="https://github.com/{ORG}">github.com/{ORG}</a>
+  </div>
 </header>
 <main class="grid">
 {cards_html}
 </main>
+<p id="empty" hidden>검색 결과가 없습니다.</p>
 {others_html}
 </div>
+<script>
+(() => {{
+  const input = document.getElementById("q");
+  const cards = [...document.querySelectorAll(".card")];
+  const empty = document.getElementById("empty");
+  const filter = () => {{
+    const terms = input.value.trim().toLowerCase().split(/\\s+/).filter(Boolean);
+    let visible = 0;
+    for (const c of cards) {{
+      const text = c.dataset.search || "";
+      const hit = terms.every(t => text.includes(t));
+      c.hidden = !hit;
+      if (hit) visible++;
+    }}
+    empty.hidden = visible > 0;
+  }};
+  input.addEventListener("input", filter);
+  document.addEventListener("keydown", e => {{
+    if (e.key === "/" && document.activeElement !== input) {{
+      e.preventDefault();
+      input.focus();
+    }} else if (e.key === "Escape" && document.activeElement === input) {{
+      input.value = "";
+      filter();
+      input.blur();
+    }}
+  }});
+}})();
+</script>
 </body></html>
 """,
         encoding="utf-8",
