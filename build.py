@@ -197,6 +197,7 @@ def main():
             or overrides.get(r["name"])
             or default_url
         )
+        card_href = f"https://{ORG}.github.io/{appid}" if appid else url
         entries.append({
             "title": title,
             "repo": r["name"],
@@ -204,7 +205,7 @@ def main():
             "version": version,
             "date": date,
             "cover": info.get("cover"),
-            "url": url,
+            "url": card_href,
             "appid": appid,
         })
         if appid:
